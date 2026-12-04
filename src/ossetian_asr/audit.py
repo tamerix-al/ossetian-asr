@@ -5,25 +5,15 @@ import tarfile
 from collections import Counter
 from io import BytesIO
 from itertools import combinations
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import soundfile
 
-from .common_voice import open_common_voice
+from .common_voice import clip_path, open_common_voice
 from .normalization import normalize_text
 
 EXPECTED_ROWS = {"train": 414, "dev": 252, "test": 219}
 REPORT_PATH = Path("results/e0/data_audit.json")
-
-
-def _clip_path(name: str) -> PurePosixPath | None:
-    path = PurePosixPath(name)
-    if (
-        not path.parts or path.is_absolute() or ".." in path.parts
-        or "\\" in name or ":" in name or "\x00" in name
-    ):
-        return None
-    return path
 
 
 def _decoded_seconds(data: bytes) -> float | None:
@@ -39,7 +29,7 @@ def _decoded_seconds(data: bytes) -> float | None:
 
 def audit_corpus(source: str | Path) -> dict:
     with open_common_voice(source) as (splits, clips, open_file):
-        referenced = {_clip_path(row["path"]) for rows in splits.values() for row in rows}
+        referenced = {clip_path(row["path"]) for rows in splits.values() for row in rows}
         durations = {}
         for path, file_path in clips.items():
             if path in referenced:
@@ -60,7 +50,7 @@ def audit_corpus(source: str | Path) -> dict:
         empty_transcription_rows = []
         missing_client_id_rows = []
         for row_number, row in enumerate(rows, start=1):
-            path = _clip_path(row["path"])
+            path = clip_path(row["path"])
             if path is None:
                 invalid_path_rows.append(row_number)
             else:

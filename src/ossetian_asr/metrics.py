@@ -51,10 +51,10 @@ def phrase_error_rates(reference: str, hypothesis: str) -> ErrorRates:
     return ErrorRates(_error_rate(word_errors, words), _error_rate(char_errors, chars))
 
 
-def corpus_error_rates(
+def corpus_error_counts(
     references: Iterable[str], hypotheses: Iterable[str]
-) -> ErrorRates:
-    """Calculate WER and CER from summed counts across aligned phrases."""
+) -> tuple[int, int, int, int]:
+    """Return word errors, reference words, character errors and reference characters."""
     word_errors = words = char_errors = chars = 0
     for reference, hypothesis in zip(references, hypotheses, strict=True):
         phrase_word_errors, phrase_words, phrase_char_errors, phrase_chars = (
@@ -64,4 +64,12 @@ def corpus_error_rates(
         words += phrase_words
         char_errors += phrase_char_errors
         chars += phrase_chars
+    return word_errors, words, char_errors, chars
+
+
+def corpus_error_rates(
+    references: Iterable[str], hypotheses: Iterable[str]
+) -> ErrorRates:
+    """Calculate WER and CER from summed counts across aligned phrases."""
+    word_errors, words, char_errors, chars = corpus_error_counts(references, hypotheses)
     return ErrorRates(_error_rate(word_errors, words), _error_rate(char_errors, chars))

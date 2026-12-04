@@ -12,6 +12,7 @@ SPLITS = ("train", "dev", "test")
 def _read_splits(
     files: Collection[PurePosixPath],
     open_file: Callable[[PurePosixPath], BinaryIO],
+    selected_splits: tuple[str, ...],
 ) -> tuple[dict[str, list[dict[str, str]]], dict[PurePosixPath, PurePosixPath]]:
     roots = {
         path.parent
@@ -26,7 +27,7 @@ def _read_splits(
     root = candidates.pop()
 
     splits = {}
-    for split in SPLITS:
+    for split in selected_splits:
         metadata_path = root / f"{split}.tsv"
         with TextIOWrapper(open_file(metadata_path), encoding="utf-8-sig", newline="") as stream:
             reader = csv.DictReader(stream, delimiter="\t", strict=True)
@@ -50,8 +51,18 @@ def load_common_voice(
         return splits, set(clips)
 
 
+def clip_path(name: str) -> PurePosixPath | None:
+    path = PurePosixPath(name)
+    if (
+        not path.parts or path.is_absolute() or ".." in path.parts
+        or "\\" in name or ":" in name or "\x00" in name
+    ):
+        return None
+    return path
+
+
 @contextmanager
-def open_common_voice(source: str | Path):
+def open_common_voice(source: str | Path, selected_splits: tuple[str, ...] = SPLITS):
     """Provide metadata and access to clips while the corpus is open."""
     source = Path(source)
     if source.is_dir():
@@ -63,7 +74,7 @@ def open_common_voice(source: str | Path):
         def open_file(path: PurePosixPath) -> BinaryIO:
             return (source / path).open("rb")
 
-        splits, clips = _read_splits(files, open_file)
+        splits, clips = _read_splits(files, open_file, selected_splits)
         yield splits, clips, open_file
         return
 
@@ -78,5 +89,5 @@ def open_common_voice(source: str | Path):
                 raise ValueError(f"Cannot read {path} from the archive")
             return stream
 
-        splits, clips = _read_splits(members.keys(), open_member)
+        splits, clips = _read_splits(members.keys(), open_member, selected_splits)
         yield splits, clips, open_member

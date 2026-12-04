@@ -49,3 +49,32 @@ python -m ossetian_asr.audit --archive "путь_к_архиву"
 `client_id` и суммарную длительность успешно декодированных записей в
 минутах. Длительность считается по строкам TSV, включая повторные ссылки на
 один клип. Ошибки декодирования указываются отдельно от отсутствующих файлов.
+
+## E0 · MMS baseline
+
+Откройте `notebooks/e0_baseline.ipynb` в Colab и выберите GPU T4.
+Подготовьте папку проекта и архив Common Voice в Google Drive. В первой
+ячейке укажите `PROJECT_DIR` и `DRIVE_ARCHIVE`. Можно указать уже загруженную
+папку проекта в `/content`. Ноутбук устанавливает зависимости ASR, копирует
+архив в среду Colab и сохраняет результаты в Google Drive. Сначала
+просмотрите пять предсказаний Dev, затем запустите полную оценку.
+
+Эквивалентные команды для среды Colab с установленным проектом:
+
+```bash
+python -m pip install -e '.[asr]'
+python -m ossetian_asr.evaluate --archive "/path/to/corpus.tar.gz" --split dev --limit 5 --device cuda --output-dir results/e0/smoke
+python -m ossetian_asr.evaluate --archive "/path/to/corpus.tar.gz" --split both --device cuda --output-dir results/e0/full
+```
+
+`--split` принимает `dev`, `train` и `both`. Параметр `--revision`
+позволяет повторить запуск с SHA из `run_config.json`. Ноутбук использует тот
+же SHA для пробного и полного запуска. Модель и аудиовходы работают в float32.
+При ошибке чтения, декодирования или распознавания команда завершится с
+указанием проблемной записи. Для пробных и полных запусков используйте
+разные каталоги.
+
+Полный запуск сохраняет `dev_predictions.csv`, `train_predictions.csv`,
+`metrics.json` и `run_config.json`. WER/CER в JSON рассчитаны по суммарным
+ошибкам и длинам эталонов для каждой выборки. Бесконечное значение метрики
+записывается как строка `"inf"`.
