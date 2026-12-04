@@ -1,0 +1,17 @@
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+
+# Данные и результаты экспериментов
+data/
+results/
+*.tar.gz
+*.mp3
+*.wav
+
+# Служебные файлы
+.ipynb_checkpoints/

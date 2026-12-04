@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ossetian-asr"
+version = "0.1.0"
+description = "Text normalization and evaluation for Ossetian ASR"
+requires-python = ">=3.10"
+dependencies = ["soundfile>=0.13.1"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
