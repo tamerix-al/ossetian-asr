@@ -1,7 +1,11 @@
 import csv
 import json
+import os
+import sys
 import tarfile
 from io import BytesIO
+from pathlib import Path
+from subprocess import run
 
 import numpy as np
 import pytest
@@ -39,6 +43,70 @@ def test_audio_resampling_and_downmix():
     assert waveform.dtype == np.float32
     assert not waveform.any()
     assert duration == 1
+
+
+def test_audio_uses_actual_frames_instead_of_mp3_metadata(monkeypatch):
+    class Decoder:
+        samplerate = 16000
+        frames = 168432
+
+        def __enter__(self):
+            self.remaining = 168192
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+        def read(self, frames, **kwargs):
+            size = min(frames, self.remaining)
+            self.remaining -= size
+            return np.zeros((size, 1), dtype=np.float32)
+
+    monkeypatch.setattr(evaluate.soundfile, "SoundFile", lambda _: Decoder())
+    waveform, duration = evaluate.decode_audio(b"synthetic MP3")
+    assert waveform.shape == (168192,)
+    assert duration == 168192 / 16000
+
+
+@pytest.mark.parametrize("samples", [[], [np.nan], [np.inf]], ids=["empty", "nan", "inf"])
+def test_audio_rejects_empty_or_nonfinite_samples(samples):
+    audio = BytesIO()
+    soundfile.write(audio, samples, 16000, format="WAV", subtype="FLOAT")
+    with pytest.raises(ValueError, match="Empty decoded audio|Non-finite decoded audio"):
+        evaluate.decode_audio(audio.getvalue())
+
+
+def test_check_audio_reports_real_decode_without_model(archive, capsys, monkeypatch):
+    def unexpected_model_load(*args):
+        pytest.fail("Audio preflight must not load MMS")
+
+    monkeypatch.setattr(evaluate, "MMSRecognizer", unexpected_model_load)
+    evaluate.main(["--archive", str(archive[0]), "--check-audio"])
+    info = json.loads(capsys.readouterr().out)
+    assert info["clip_id"] == "b.mp3"
+    assert info["mp3_bytes"] > 0
+    assert info["samples"] == info["sample_rate"] == 16000
+    assert info["has_nan"] is info["has_inf"] is False
+    assert info["dtype"] == "float32"
+
+
+def test_module_cli_checks_archive_from_another_directory(archive, tmp_path, monkeypatch):
+    source = Path(evaluate.__file__).resolve().parents[1]
+    monkeypatch.setenv("PYTHONPATH", str(source), prepend=os.pathsep)
+    result = run(
+        [sys.executable, "-m", "ossetian_asr.evaluate", "--archive", str(archive[0]),
+         "--check-audio", "--device", "unused"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    info = json.loads(result.stdout)
+    assert info["clip_id"] == "b.mp3"
+    assert info["channels"] == 1
+    assert info["samples"] == 16000
+    assert info["duration_seconds"] == 1
+    assert not (tmp_path / "results").exists()
 
 
 def test_cli_both_writes_corpus_metrics_and_predictions(archive, tmp_path, monkeypatch):

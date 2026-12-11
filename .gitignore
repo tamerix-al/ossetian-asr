@@ -5,13 +5,51 @@ __pycache__/
 .venv/
 build/
 dist/
+.pytest-*/
+pytest-cache-files-*/
+/tmp7a6fr5j_/
 
 # Данные и результаты экспериментов
 data/
 results/
+archives/
+cache/
+model_cache/
+models/
+*.zip
+*.7z
+*.tar
 *.tar.gz
+*.tgz
+*.bz2
+*.zst
 *.mp3
 *.wav
+*.flac
+*.ogg
+*.m4a
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.binary
+*.arpa
+*.npy
+*.npz
+*.db
+*.sqlite*
+
+# Local credentials and private keys
+.env
+.env.*
+!.env.example
+.aws/
+secrets/
+credentials.json
+service-account*.json
+*.pem
+*.key
 
 # Служебные файлы
 .ipynb_checkpoints/

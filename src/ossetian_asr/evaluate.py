@@ -1,7 +1,6 @@
 import argparse
 import csv
 import json
-import tarfile
 from importlib.metadata import version
 from io import BytesIO
 from math import gcd, isfinite
@@ -21,18 +20,59 @@ EVALUATION_SPLITS = ("dev", "train")
 
 def decode_audio(data: bytes):
     with soundfile.SoundFile(BytesIO(data)) as audio:
-        samples = audio.read(dtype="float32", always_2d=True)
         rate = audio.samplerate
-        if not len(samples) or len(samples) != audio.frames or not np.isfinite(samples).all():
-            raise ValueError("Empty, incomplete or non-finite decoded audio")
-    duration = len(samples) / rate
-    waveform = samples.mean(axis=1)
+        # MP3 metadata can describe more frames than the decoder returns.
+        # Count actual reads and preserve any errors raised by libsndfile.
+        chunks = []
+        while len(samples := audio.read(8192, dtype="float32", always_2d=True)):
+            if not np.isfinite(samples).all():
+                raise ValueError("Non-finite decoded audio")
+            chunks.append(samples.mean(axis=1))
+    if not chunks or rate <= 0:
+        raise ValueError("Empty decoded audio or invalid sample rate")
+    waveform = np.concatenate(chunks)
+    decoded_frames = len(waveform)
+    duration = decoded_frames / rate
     if rate != SAMPLE_RATE:
         from scipy.signal import resample_poly
 
         divisor = gcd(rate, SAMPLE_RATE)
         waveform = resample_poly(waveform, SAMPLE_RATE // divisor, rate // divisor)
+    expected_samples = (decoded_frames * SAMPLE_RATE + rate - 1) // rate
+    if waveform.shape != (expected_samples,):
+        raise ValueError(f"Expected {expected_samples} mono samples at {SAMPLE_RATE} Hz, got {waveform.shape}")
+    if waveform.dtype != np.float32 or not np.isfinite(waveform).all():
+        raise ValueError("Invalid mono float32 waveform after audio preprocessing")
     return waveform, duration
+
+
+def check_first_dev_clip(archive: Path) -> dict:
+    """Run the same decoding as inference on the first Dev recording."""
+    with open_common_voice(archive, ("dev",)) as (metadata, clips, open_file):
+        if not metadata["dev"]:
+            raise ValueError("Dev contains no recordings")
+        name = metadata["dev"][0]["path"]
+        path = clip_path(name)
+        if path not in clips:
+            raise ValueError(f"dev row 1, clip {name!r}: missing or invalid audio path")
+        try:
+            with open_file(clips[path]) as stream:
+                data = stream.read()
+            waveform, duration = decode_audio(data)
+        except (OSError, EOFError, ValueError, RuntimeError) as error:
+            raise RuntimeError(f"dev row 1, clip {name!r}: {error}") from error
+    return {
+        "clip_id": name,
+        "mp3_bytes": len(data),
+        "duration_seconds": duration,
+        "sample_rate": SAMPLE_RATE,
+        "channels": 1,
+        "samples": len(waveform),
+        "dtype": str(waveform.dtype),
+        "has_nan": bool(np.isnan(waveform).any()),
+        "has_inf": bool(np.isinf(waveform).any()),
+        "libsndfile": soundfile.__libsndfile_version__,
+    }
 
 
 def evaluate_splits(archive, splits, limit, transcribe):
@@ -59,22 +99,26 @@ def evaluate_splits(archive, splits, limit, transcribe):
                     hypothesis = transcribe(waveform)
                 except (OSError, EOFError, ValueError, RuntimeError) as error:
                     raise RuntimeError(f"{split} row {index}, clip {row['path']!r}: {error}") from error
-                reference = row["sentence"]
-                rates = phrase_error_rates(reference, hypothesis)
-                results[index] = {
-                    "row": index,
-                    "clip_id": row["path"],
-                    "client_id": row["client_id"],
-                    "duration_seconds": duration,
-                    "reference": reference,
-                    "prediction": hypothesis,
-                    "normalized_reference": normalize_text(reference),
-                    "normalized_prediction": normalize_text(hypothesis),
-                    "wer": rates.wer,
-                    "cer": rates.cer,
-                }
+                results[index] = prediction_row(index, row, duration, hypothesis)
             predictions[split] = [results[index] for index in range(1, len(selected) + 1)]
     return predictions
+
+
+def prediction_row(index, row, duration, hypothesis):
+    reference = row["sentence"]
+    rates = phrase_error_rates(reference, hypothesis)
+    return {
+        "row": index,
+        "clip_id": row["path"],
+        "client_id": row["client_id"],
+        "duration_seconds": duration,
+        "reference": reference,
+        "prediction": hypothesis,
+        "normalized_reference": normalize_text(reference),
+        "normalized_prediction": normalize_text(hypothesis),
+        "wer": rates.wer,
+        "cer": rates.cer,
+    }
 
 
 def write_results(output_dir: Path, predictions, config):
@@ -115,38 +159,40 @@ def main(argv=None):
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--revision", default="main", help="Hugging Face model revision")
     parser.add_argument("--output-dir", type=Path, default=Path("results/e0"))
+    parser.add_argument("--check-audio", action="store_true", help="Decode the first Dev clip without MMS")
     args = parser.parse_args(argv)
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
+    if args.check_audio:
+        print(json.dumps(check_first_dev_clip(args.archive), ensure_ascii=False, indent=2))
+        return
     splits = EVALUATION_SPLITS if args.split == "both" else (args.split,)
-    try:
-        if not args.archive.exists():
-            raise FileNotFoundError(args.archive)
-        recognizer = MMSRecognizer(args.device, args.revision)
-        predictions = evaluate_splits(args.archive, splits, args.limit, recognizer.transcribe)
-        config = {
-            "model": MODEL_ID,
-            "requested_revision": args.revision,
-            "revision": recognizer.revision,
-            "adapter": ADAPTER,
-            "archive": str(args.archive.resolve()),
-            "splits": list(splits),
-            "limit": args.limit,
-            "device": str(recognizer.device),
-            "dtype": "float32",
-            "sampling_rate": SAMPLE_RATE,
-            "output_dir": str(args.output_dir.resolve()),
-            "versions": {
-                "python": python_version(),
-                **{name: version(name) for name in (
-                    "torch", "transformers", "huggingface-hub", "safetensors",
-                    "numpy", "soundfile", "scipy",
-                )},
-            },
-        }
-        metrics = write_results(args.output_dir, predictions, config)
-    except (OSError, EOFError, ValueError, RuntimeError, tarfile.TarError, csv.Error) as error:
-        parser.exit(1, f"Evaluation failed: {error}\n")
+    if not args.archive.exists():
+        raise FileNotFoundError(args.archive)
+    recognizer = MMSRecognizer(args.device, args.revision)
+    predictions = evaluate_splits(args.archive, splits, args.limit, recognizer.transcribe)
+    config = {
+        "model": MODEL_ID,
+        "requested_revision": args.revision,
+        "revision": recognizer.revision,
+        "adapter": ADAPTER,
+        "archive": str(args.archive.resolve()),
+        "splits": list(splits),
+        "limit": args.limit,
+        "device": str(recognizer.device),
+        "dtype": "float32",
+        "sampling_rate": SAMPLE_RATE,
+        "output_dir": str(args.output_dir.resolve()),
+        "versions": {
+            "python": python_version(),
+            "libsndfile": soundfile.__libsndfile_version__,
+            **{name: version(name) for name in (
+                "torch", "transformers", "huggingface-hub", "safetensors",
+                "numpy", "soundfile", "scipy",
+            )},
+        },
+    }
+    metrics = write_results(args.output_dir, predictions, config)
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
 
 

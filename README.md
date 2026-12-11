@@ -53,16 +53,18 @@ python -m ossetian_asr.audit --archive "путь_к_архиву"
 ## E0 · MMS baseline
 
 Откройте `notebooks/e0_baseline.ipynb` в Colab и выберите GPU T4.
-Подготовьте папку проекта и архив Common Voice в Google Drive. В первой
-ячейке укажите `PROJECT_DIR` и `DRIVE_ARCHIVE`. Можно указать уже загруженную
-папку проекта в `/content`. Ноутбук устанавливает зависимости ASR, копирует
-архив в среду Colab и сохраняет результаты в Google Drive. Сначала
-просмотрите пять предсказаний Dev, затем запустите полную оценку.
+Ноутбук читает проект из `MyDrive/ossetian_asr/project/` и архив
+`1789491007526-cv-corpus-27.0-2026-09-11-os.tar.gz` из `MyDrive/ossetian_asr/Data/`.
+Он копирует проект и архив в `/content`, проверяет CUDA в PyTorch и
+декодирование первого клипа. Результаты сохраняются в новой папке под
+`MyDrive/ossetian_asr/results/`. После пробных запусков на одной и пяти
+записях проверьте предсказания и подтвердите полную оценку вводом `RUN E0`.
 
 Эквивалентные команды для среды Colab с установленным проектом:
 
 ```bash
 python -m pip install -e '.[asr]'
+python -m ossetian_asr.evaluate --archive "/path/to/corpus.tar.gz" --check-audio
 python -m ossetian_asr.evaluate --archive "/path/to/corpus.tar.gz" --split dev --limit 5 --device cuda --output-dir results/e0/smoke
 python -m ossetian_asr.evaluate --archive "/path/to/corpus.tar.gz" --split both --device cuda --output-dir results/e0/full
 ```
@@ -71,10 +73,41 @@ python -m ossetian_asr.evaluate --archive "/path/to/corpus.tar.gz" --split both 
 позволяет повторить запуск с SHA из `run_config.json`. Ноутбук использует тот
 же SHA для пробного и полного запуска. Модель и аудиовходы работают в float32.
 При ошибке чтения, декодирования или распознавания команда завершится с
-указанием проблемной записи. Для пробных и полных запусков используйте
+полным traceback и указанием проблемной записи. Длительность вычисляется из
+фактически декодированных MP3-сэмплов до преобразования в mono 16 кГц.
+Для пробных и полных запусков используйте
 разные каталоги.
 
 Полный запуск сохраняет `dev_predictions.csv`, `train_predictions.csv`,
 `metrics.json` и `run_config.json`. WER/CER в JSON рассчитаны по суммарным
 ошибкам и длинам эталонов для каждой выборки. Бесконечное значение метрики
 записывается как строка `"inf"`.
+
+## E1 · дообучение адаптера MMS
+
+Откройте `notebooks/e1_finetune.ipynb` в Colab с GPU T4. Скопируйте
+обновлённый проект в `MyDrive/ossetian_asr/project/`. Для сравнения
+понадобятся `dev_predictions.csv` и `run_config.json` исходного полного
+запуска E0 в `results/<запуск E0>/full/` или в `results/e0/`.
+Ноутбук проверяет совпадение исходных предсказаний на всех 252 записях
+Dev и выполняет пробный шаг с проверкой изменения и загрузки весов.
+Подтвердите E1.1 и E1.2 по отдельности. Оба старта используют ревизию
+из E0 и seed 42.
+
+CTC использует нормализованные транскрипции. Если в словаре есть только
+латинская `æ`, соответствующая нормализованная `ӕ` кодируется её
+существующим ID. Символы вне словаря кодируются существующим `<unk>`
+и перечисляются в отчёте о покрытии. Пустые и полностью неизвестные
+эталоны обучения вызывают ошибку.
+
+В каждой папке запуска находятся `history.json`, итоговые `metrics.json`
+и `dev_predictions.csv`, а также `run_config.json` с временем обучения
+и пиковой памятью CUDA. `best_checkpoint/adapter.oss.safetensors`
+содержит обученный адаптер и CTC-голову для исходной модели указанной ревизии.
+При одинаковом Dev WER выбирается более ранняя эпоха.
+
+Четыре графика можно пересоздать из сохранённых результатов:
+
+```bash
+python -m ossetian_asr.e1_plots --e0-dir /path/to/e0/full --e11-dir /path/to/e1.1 --e12-dir /path/to/e1.2 --output-dir /path/to/plots
+```
