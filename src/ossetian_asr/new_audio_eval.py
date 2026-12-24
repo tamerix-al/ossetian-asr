@@ -123,7 +123,12 @@ def log_results(root, output):
         rid = client.create_run(exp_id, tags={"source_digest": key, "mlflow.runName": output.parent.name}).info.run_id
         try:
             config = json.loads((output / "config.json").read_text())
-            client.log_param(rid, "decoder", "greedy")
+            client.log_param(rid, "decoder", config["decoder"])
+            if "setting" in config:
+                for key, value in config["setting"].items():
+                    client.log_param(rid, key, value)
+                for key, value in config["lm"].items():
+                    client.log_param(rid, key, value)
             client.log_param(rid, "scope", config["scope"])
             client.log_param(rid, "release_manifest_sha256", config["release_manifest_sha256"])
             with (output / "summary.csv").open(encoding="utf-8-sig", newline="") as handle:

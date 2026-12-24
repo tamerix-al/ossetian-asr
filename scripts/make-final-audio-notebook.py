@@ -2,6 +2,7 @@
 import base64
 import io
 import json
+import sys
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -104,6 +105,48 @@ print('Bootstrap:', EVAL / 'bootstrap.json')
 print('Predictions:', EVAL)
 print('Complete:', (EVAL / 'complete.json').exists())
 """)
+if '--kenlm' in sys.argv:
+    cells[0]['source'] = '''# Final audio: frozen KenLM follow-up
+
+Select GPU T4 / Python 3.13 and Run all. Reuses the completed 144-recording
+Greedy run; no archive preparation, training, tuning or publication.
+E0 and E3.3 each use Greedy and the SAME D3-clean (beam=50, alpha=0.6, beta=1.0).
+References remain unverified reading prompts: these are diagnostic results.
+D3-clean text overlaps with these prompts have NOT been excluded; the LM is
+frozen, so this is not an independent unseen-text benchmark for the LM.
+
+The earlier run has no saved logits. One new GPU pass per acoustic model is
+needed initially. Persistent identity-addressed logits are reused on subsequent
+runs; Greedy must reproduce the earlier predictions exactly. No historical
+artifacts are overwritten. Results and CIs are saved and registered in MLflow.
+'''.splitlines(True)
+    cells[1]['source'] = ''.join(cells[1]['source']).replace(
+        "ROOT / 'results/final_audio_eval'", "ROOT / 'results/final_audio_lm'").splitlines(True)
+    cells[2]['source'] += '''
+# KenLM's Python 3.13 wheel and historical pyctcdecode without its obsolete NumPy cap
+stream([PYTHON,'-m','pip','install','kenlm-ex==0.2.1','pygtrie==2.5.0','hypothesis==6.155.0'],cwd=WORK,env=ENV)
+stream([PYTHON,'-m','pip','install','--no-deps','pyctcdecode==0.5.0'],cwd=WORK,env=ENV)
+smoke_code = runpy.run_path(str(WORK / 'src/ossetian_asr/colab_controls.py'))['SMOKE']
+stream([PYTHON,'-u','-c',smoke_code],cwd=WORK,env=ENV)
+'''.splitlines(True)
+    cells[3]['source'] = '''# 3. Reuse the completed Greedy source run; do not prepare new data
+PREVIOUS = ROOT / 'results/final_audio_eval/abcb6b2c5be04282a11aa27db8382399/evaluation'
+assert (PREVIOUS / 'complete.json').is_file(), 'Completed Greedy run is missing'
+print('Previous:',PREVIOUS)
+print('New output:', EVAL)
+print('Frozen LM:', ROOT / 'results/d3_clean/d3_clean_5.binary')
+'''.splitlines(True)
+    cells[4]['source'] = '''# 4. Cache logits, replay Greedy, decode frozen D3-clean, metrics and MLflow
+stream([PYTHON,'-u','-m','ossetian_asr.final_audio_lm',
+        '--previous',PREVIOUS,'--output',EVAL,
+        '--cache-dir',ROOT / 'results/final_audio_lm/cache',
+        '--lm-directory',ROOT / 'results/d3_clean',
+        '--device','cuda','--mlflow-root',ROOT],cwd=WORK,env=ENV)
+'''.splitlines(True)
+    for item in cells:
+        if item['cell_type'] == 'code':
+            compile(''.join(item['source']), item['id'], 'exec')
+
 notebook = {"nbformat":4,"nbformat_minor":5,"metadata":{"kernelspec":{"display_name":"Python 3","language":"python","name":"python3"}},"cells":cells}
 destination = root / "notebooks/final_audio_eval.ipynb"
 destination.write_text(json.dumps(notebook,indent=1)+'\n',encoding='utf-8')

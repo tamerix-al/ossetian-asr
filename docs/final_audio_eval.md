@@ -3,7 +3,36 @@
 Colab: `notebooks/final_audio_eval.ipynb`, GPU T4 / Python 3.13, Run all.
 Код встроен; вход в HF не нужен. Модель фиксирована на
 `tamerix/mms-ossetian-asr-e33@b05b0c8537fd370a476d4cb8a427a61d75c5ecca`.
-Ни обучения, ни LM-подбора нет; обе акустики используют одинаковый Greedy.
+Ни обучения, ни LM-подбора нет.
+
+## Дополнительный прогон с KenLM
+
+Текущий ноутбук подготовлен как продолжение завершённого Greedy-прогона
+`results/final_audio_eval/abcb6b2c5be04282a11aa27db8382399/evaluation`.
+Он использует те же 144 записи и неизменённые эталоны, проверяет хеши
+предыдущего пакета, аудио и релиза, а также точное воспроизведение Greedy-гипотез.
+Четыре варианта: E0/E3.3 × Greedy/D3-clean. D3-clean фиксирована:
+beam=50, alpha=0.6, beta=1.0; бинарник и текст сверяются с манифестами,
+а параметры и хеши — с историческим `d3_clean/test/d3_clean_5/run_config.json`.
+
+В предыдущем прогоне logits не сохранялись: первый запуск требует нового
+инференса обеих акустик. Последующие запуски переиспользуют проверяемый
+CTC-кеш `results/final_audio_lm/cache/`. Identity включает базовую ревизию,
+чекпоинт, релиз, словарь/blank, аудио, эталоны и разбиение на 20-секундные части.
+Целостность NPZ проверяется отдельным SHA-256; исторические артефакты не меняются.
+
+Новые результаты: `results/final_audio_lm/<uuid>/evaluation/`, прежний MLflow
+experiment `Ossetian ASR Final Audio Diagnostics`. Сохраняются WER/CER, S/D/I,
+per-speaker, me/CV, seen/unseen-text, парные bootstrap-интервалы и гипотезы.
+Пересечения новых фраз с обучающим текстом D3-clean не исключались, поэтому
+результат с LM нельзя представлять как независимый unseen-text benchmark.
+Исходные задания по-прежнему имеют статус `prompt_unverified`.
+
+Воспроизведение ноутбука из исходников:
+`python scripts/make-final-audio-notebook.py --kenlm`.
+Без `--kenlm` генератор создаёт первоначальный ноутбук подготовки и Greedy-оценки.
+
+## Первоначальная подготовка
 
 Входы на Drive: `ossetian_asr/data/final test me/` и
 `ossetian_asr/data/final test common voice/`. Это MP3 takeout-архивы с именами
