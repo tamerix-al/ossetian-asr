@@ -1,0 +1,16 @@
+Model weights: Creative Commons Attribution-NonCommercial 4.0 International
+(CC BY-NC 4.0).
+
+Base model and original oss adapter: Meta / facebook/mms-1b-all.
+Adaptation: Ossetian ASR E3.3 contributors, 2026.
+Changes: adapter layers and CTC head fine-tuned on CV Ossetian and reviewed
+Iron oral segments; backbone frozen. Base revision is pinned in release.json.
+
+License deed: https://creativecommons.org/licenses/by-nc/4.0/
+Full legal terms: https://creativecommons.org/licenses/by-nc/4.0/legalcode
+
+Use is noncommercial; retain attribution, identify modifications and link the
+license. Other rights may apply. Training-source terms and the unresolved
+weight-redistribution question for the oral source are detailed in README.md
+and DATA_PROVENANCE.md. This notice does not grant rights to the original audio
+or transcripts. Loader code is licensed separately in LICENSE-CODE.

@@ -6,15 +6,47 @@
 
 [Итоги экспериментов](summary.md) · [Аудит пересечений](checkpoint2_audit.md) · [Качественный анализ](notebooks/asr_quality_review.ipynb)
 
+[Контрольная матрица CV Test от 24.12.2026](CV_CONTROLS_RESULTS.md): семь оценок E0/E3.3, S/D/I, per-speaker и парные bootstrap-интервалы.
+
+## Релиз акустической модели
+
+[Опубликованная модель и Model Card](https://huggingface.co/tamerix/mms-ossetian-asr-e33) · [Сборка и публикация](docs/hf_release.md) ·
+[Colab для релиза](notebooks/hf_release.ipynb).
+Акустический E3.3 с Greedy: **48,722% WER / 11,751% CER** на историческом CV Test.
+Результат **25,900% WER** относится к системе с внешней D3-clean, которая не входит
+в пакет модели. MMS/адаптер имеют ограничение CC-BY-NC-4.0; отдельные права на
+распространение Oral-derived весов не подтверждены специальным соглашением
+([проверка компонентов](hf/DATA_PROVENANCE.md)). Публичный негейтированный релиз:
+`tamerix/mms-ossetian-asr-e33`, commit `b05b0c8537fd370a476d4cb8a427a61d75c5ecca`.
+Проверены анонимное скачивание, SHA-256 всех 13 файлов манифеста и запись
+успешного CUDA smoke test. Публикационный процесс также повторно загрузил
+пакет с закреплённого HF commit перед открытием публичного доступа.
+
+Воспроизводимый запуск опубликованного релиза:
+
+```bash
+git clone https://github.com/tamerix-al/ossetian-asr.git
+cd ossetian-asr
+python -m pip install -e ".[release]"
+python -m ossetian_asr.hub_inference --model tamerix/mms-ossetian-asr-e33 --revision b05b0c8537fd370a476d4cb8a427a61d75c5ecca speech.wav
+```
+
+[Оценка новых WAV](docs/hf_release.md) сравнивает E0 и E3.3 с одинаковым Greedy;
+CSV-шаблон — `examples/new_audio_manifest.csv`. Новые WAV и ручные эталоны пока
+ожидаются, их результаты не заявляются.
+
 ## Результаты
 
 | Конфигурация | Dev WER | Dev CER | Test WER | Test CER |
 |---|---:|---:|---:|---:|
-| E0 · исходная MMS, Greedy | 61,664% | 14,192% | — | — |
+| E0 · исходная MMS, Greedy | 61,664% | 14,192% | 60,105% | 14,892% |
+| E0 · Beam 50 без LM | — | — | 59,582% | 14,729% |
+| E0 + D3-clean 5-gram | — | — | 28,862% | 8,868% |
 | E1.2 · Common Voice, Greedy | 50,952% | 11,088% | 51,161% | 12,193% |
 | E2 · Common Voice + Oral, Greedy | 50,245% | 10,529% | 48,955% | 11,875% |
-| E3.3 · Common Voice + Oral v2, Greedy | 48,885% | 10,366% | — | — |
-| E3.3 + фиксированный D2 | 36,596% | 8,300% | — | — |
+| E3.3 · Common Voice + Oral v2, Greedy | 48,885% | 10,366% | 48,722% | 11,751% |
+| E3.3 · Beam 50 без LM | — | — | 48,722% | 11,789% |
+| E3.3 + фиксированный D2 | 36,596% | 8,300% | 38,153% | 9,656% |
 | E3.3 + D3 5-gram | 23,328% | 5,494% | 24,681% | 7,542% |
 | **E3.3 + D3-clean 5-gram** | **24,089%** | **5,693%** | **25,900%** | **7,763%** |
 

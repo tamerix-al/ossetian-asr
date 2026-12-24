@@ -53,3 +53,8 @@ service-account*.json
 
 # Служебные файлы
 .ipynb_checkpoints/
+.vscode/.colab-bridge/
+*.vsix
+/debug.log
+/LLM_RAG_HW_EN_completed.ipynb
+/new_audio/
