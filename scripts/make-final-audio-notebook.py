@@ -146,6 +146,33 @@ stream([PYTHON,'-u','-m','ossetian_asr.final_audio_lm',
     for item in cells:
         if item['cell_type'] == 'code':
             compile(''.join(item['source']), item['id'], 'exec')
+    example_source = (root / 'src/ossetian_asr/final_examples.py').read_text(encoding='utf-8')
+    cell('code', '''# 6. Ten illustrative examples + audio; this cell also works by itself
+# No environment installation, model loading or inference is needed.
+from google.colab import drive
+drive.mount('/content/drive')
+import csv, json, uuid
+from pathlib import Path
+from IPython.display import display, HTML, Audio
+EXAMPLE_SOURCE = ''' + repr(example_source) + '''
+namespace = {'__name__': 'final_examples_standalone'}
+exec(compile(EXAMPLE_SOURCE, 'final_examples.py', 'exec'), namespace)
+ROOT = Path('/content/drive/MyDrive/ossetian_asr')
+SOURCE = ROOT / 'results/final_audio_lm/fe60dec12c6d4f5aac6d795648650d8c/evaluation'
+REPORT = SOURCE.parent / 'examples' / uuid.uuid4().hex
+selected = namespace['export'](SOURCE, REPORT, count=10)
+manifest = ROOT / 'results/final_audio_eval/abcb6b2c5be04282a11aa27db8382399/prepared/manifest.csv'
+with manifest.open(encoding='utf-8-sig', newline='') as handle:
+    audio_paths = {row['clip_id']: row['audio_path'] for row in csv.DictReader(handle)}
+display(HTML('<p>' + namespace['NOTICE'] + '</p>'))
+for index, example in enumerate(selected, 1):
+    display(HTML(namespace['render_html']([example]).replace('<h2>1.', f'<h2>{index}.')))
+    audio = Path(audio_paths[example['clip_id']])
+    if not audio.is_absolute(): audio = manifest.parent / audio
+    display(Audio(filename=str(audio)))
+print('Saved HTML / CSV / JSON:', REPORT)
+print('These are illustrative cases; headline metrics still use all 144 recordings.')
+''')
 
 notebook = {"nbformat":4,"nbformat_minor":5,"metadata":{"kernelspec":{"display_name":"Python 3","language":"python","name":"python3"}},"cells":cells}
 destination = root / "notebooks/final_audio_eval.ipynb"
