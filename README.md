@@ -33,7 +33,9 @@ python -m ossetian_asr.hub_inference --model tamerix/mms-ossetian-asr-e33 --revi
 
 [Оценка новых WAV](docs/hf_release.md) сравнивает E0 и E3.3 с одинаковым Greedy;
 CSV-шаблон — `examples/new_audio_manifest.csv`. Новые WAV и ручные эталоны пока
-ожидаются, их результаты не заявляются.
+не оценены. Загруженные takeout-записи подготовлены для
+[диагностического сравнения](docs/final_audio_eval.md): исходные фразы не проверены
+по аудио, поэтому независимый вручную размеченный benchmark не заявляется.
 
 ## Результаты
 
