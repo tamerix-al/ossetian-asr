@@ -1,5 +1,8 @@
 # Ossetian ASR
 
+[Модель на Hugging Face](https://huggingface.co/tamerix/mms-ossetian-asr-e33) ·
+[Инструкция воспроизведения](docs/reproduce.md) · [Зависимости релиза](requirements-release.txt)
+
 Распознавание осетинской речи на базе MMS-1B-All с адаптером `oss`. Проект сравнивает дообучение CTC-адаптера на Common Voice и проверенных устных сегментах с декодированием через словесные модели KenLM.
 
 **Итоговая конфигурация E3.3 + D3-clean** — **25,900% WER** и **7,763% CER** на 219 записях Test. Акустический чекпоинт выбран на эпохе 7 из 8 по Dev WER. После очистки корпуса параметры декодирования сохранены — beam 50, α = 0,6, β = 1,0.
@@ -32,10 +35,37 @@ python -m ossetian_asr.hub_inference --model tamerix/mms-ossetian-asr-e33 --revi
 ```
 
 [Оценка новых WAV](docs/hf_release.md) сравнивает E0 и E3.3 с одинаковым Greedy;
-CSV-шаблон — `examples/new_audio_manifest.csv`. Новые WAV и ручные эталоны пока
-не оценены. Загруженные takeout-записи подготовлены для
-[диагностического сравнения](docs/final_audio_eval.md): исходные фразы не проверены
+CSV-шаблон — `examples/new_audio_manifest.csv`. Завершено
+[диагностическое сравнение](docs/final_audio_eval.md) на 144 новых записях
+(93 собственные, 51 CV; 11,70 мин): E3.3 Greedy — **35,51% WER / 6,69% CER**,
+E3.3 + D3-clean — **11,84% WER / 2,71% CER**. Исходные фразы не проверены
 по аудио, поэтому независимый вручную размеченный benchmark не заявляется.
+Пересечения этих фраз с обучающими текстами KenLM не исключены.
+Полные контрольные сравнения с baseline сохранены в отчётах; снижение
+E3.3 Greedy → E3.3 + KenLM характеризует эффект декодирования с LM.
+
+## Быстрый запуск без Google Drive
+
+Проверенное окружение — Python 3.13. Создайте виртуальное окружение и активируйте
+его: `source .venv/bin/activate` (Linux/macOS) или `.venv\Scripts\Activate.ps1`
+(Windows PowerShell). HF-токен для публичной модели не требуется.
+
+```bash
+git clone https://github.com/tamerix-al/ossetian-asr.git
+cd ossetian-asr
+python -m venv .venv
+# Активируйте окружение перед следующими командами.
+python -m pip install -r requirements-release.txt
+python -m pip install --no-deps -e .
+python -m ossetian_asr.hub_inference --model tamerix/mms-ossetian-asr-e33 --revision b05b0c8537fd370a476d4cb8a427a61d75c5ecca --device cpu speech.wav
+```
+
+Замените `speech.wav` своим WAV. Команда печатает JSON с текстом распознавания.
+Для GPU используйте `--device cuda` и подходящую CUDA-сборку PyTorch. Первый
+запуск скачивает базовую MMS (несколько ГБ); только FP32-веса занимают около
+4 ГБ памяти, дополнительно нужна память для вычислений. Произвольный WAV
+приводится к mono 16 kHz; файлы длиннее 20 секунд разбиваются на части.
+Этот запуск использует Greedy: KenLM в публичный релиз не включена.
 
 ## Результаты
 
@@ -97,3 +127,16 @@ python -m ossetian_asr.audit --archive /path/to/corpus.tar.gz
 ```
 
 Аудит проверяет состав Train/Dev/Test, доступность аудио, пустые транскрипции и пересечения ID дикторов. Отчёт сохраняется в `results/e0/data_audit.json`.
+
+## Состав репозитория и условия использования
+
+- `src/ossetian_asr/` — инференс, нормализация, метрики, обучение и декодирование.
+- `notebooks/` — Colab-сценарии; исторические эксперименты требуют структуры Drive.
+- `configs/`, `docs/`, `tests/` — настройки, протоколы и программные проверки.
+- `hf/` — Model Card, лицензии и шаблон пакета модели.
+- `data/`, `results/`, веса, WAV, CTC-кеши и база MLflow исключены из Git.
+
+Код распространяется под [MIT](LICENSE). Веса MMS и адаптера — CC-BY-NC-4.0;
+условия источников и ограничения описаны в [DATA_PROVENANCE](hf/DATA_PROVENANCE.md).
+Отдельные права на распространение Oral-derived весов специальным соглашением
+не подтверждены. Аудио, индивидуальные эталоны и LM не переиздаются в GitHub.

@@ -134,7 +134,6 @@ Historical CV Test: **219 clips, 32 speaker IDs, 1,722 words, 10,408 characters*
 | **E3.3 (this release)** | **Greedy** | **48.722** | **11.751** | **653** | **115** | **71** |
 | E0 | Beam 50, no LM | 59.582 | 14.729 | 789 | 202 | 35 |
 | E3.3 | Beam 50, no LM | 48.722 | 11.789 | 653 | 100 | 86 |
-| E0 | External D3-clean | 28.862 | 8.868 | 326 | 138 | 33 |
 | E3.3 | External D3-clean | 25.900 | 7.763 | 308 | 77 | 61 |
 | E3.3 | External fixed D2 | 38.153 | 9.656 | 481 | 74 | 102 |
 
@@ -151,8 +150,11 @@ CER includes spaces. S/D/I use one deterministic optimal word alignment.
 
 E0→E3.3 Greedy improves WER by **11.382 percentage points** (95% paired
 speaker-cluster percentile CI of E3.3−E0: **[−13.712, −8.125] p.p.**).
-With D3-clean fixed, the difference is −2.962 p.p., CI **[−5.913, +0.063]**:
-the interval includes zero. Bootstrap: 10,000 paired resamples of 32 speaker
+The full matched-decoder baseline comparison is retained in the
+[historical CV control report](https://github.com/tamerix-al/ossetian-asr/blob/main/CV_CONTROLS_RESULTS.md).
+The external-LM rows above describe decoding configurations of E3.3 and do not
+establish that fine-tuning improves over a baseline with the same LM.
+Bootstrap: 10,000 paired resamples of 32 speaker
 IDs, seed 42, error counts summed before division. Intervals for 21 pairs are
 descriptive, without multiplicity adjustment. One training seed was used.
 

@@ -1,0 +1,2 @@
+# Acoustic inference only. Decoder dependencies are installed separately in Colab.
+-r hf/requirements.txt
