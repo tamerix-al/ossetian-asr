@@ -101,7 +101,7 @@ python -m ossetian_asr.hub_inference --model tamerix/mms-ossetian-asr-e33 --revi
 | Повторить декодирование | [E3.3 и D3](notebooks/e3_final_decode.ipynb) · [D3-clean на CPU](notebooks/d3_clean.ipynb) |
 | Посмотреть кривые обучения и параметры запусков | [Локальный MLflow UI](scripts/open-mlflow.ps1) · [Ноутбук импорта](notebooks/mlflow_tracking.ipynb) |
 
-Ноутбуки Colab используют `MyDrive/ossetian_asr` со структурой `project/`, `data/` и `results/`. Для повторного CPU-декодирования нужны сохранённые logits в `results/d1/cache`, тексты, бинарники и манифесты языковых моделей. Для повторной обработки длинных записей восстановите оригинальные WAV по инструкции `data/oral_corpus/RAW_AUDIO_ARCHIVE.txt` на Google Drive. Акустическое обучение на готовых сегментах читает пути из манифестов. [Синхронизация проекта](docs/drive_sync.md) · [Инвентаризация хранилища](storage_audit.md).
+Ноутбуки Colab используют `MyDrive/ossetian_asr` со структурой `project/`, `data/` и `results/`. Для повторного CPU-декодирования нужны сохранённые logits в `results/d1/cache`, тексты, бинарники и манифесты языковых моделей. Для повторной обработки длинных записей восстановите оригинальные WAV по инструкции `data/oral_corpus/RAW_AUDIO_ARCHIVE.txt` на Google Drive. Акустическое обучение на готовых сегментах читает пути из манифестов. [Синхронизация проекта](docs/drive_sync.md).
 
 На Windows запустите команду из корня проекта и откройте [127.0.0.1:5000](http://127.0.0.1:5000). Скрипт берёт свежую копию базы MLflow с Drive.
 

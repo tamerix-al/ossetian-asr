@@ -58,3 +58,7 @@ service-account*.json
 /debug.log
 /LLM_RAG_HW_EN_completed.ipynb
 /new_audio/
+
+# Local editor preferences and private storage inventory
+/.vscode/
+/storage_audit.md
